@@ -1,0 +1,270 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{hyperref}
+\usepackage{booktabs}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Ls}{L_s}
+\newcommand{\gammac}{\gamma_c}
+\newcommand{\N}{\mathbb{N}}
+
+\title{A Complete, Machine-Checked Proof of Written on the Wall II Conjecture 190 on Maximum Leaf Number, Second Smallest Degree, and Traceability}
+
+\author{%
+  \textsc{Xiqiu Yan}\\
+  {\small Shanghai Pinghe School, Shanghai, China}\\
+  {\small \texttt{yanxiqiu25@shphschool.com}}
+  \and
+  \textsc{Youming Liu}\thanks{Corresponding author.}\\
+  {\small Chongqing University of Technology, Chongqing, China}\\
+  {\small \texttt{youmingliu@wustl.edu}}
+}
+
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+For a connected finite simple graph $G$ on $n$ vertices, let $\Ls(G)$ denote the maximum number of leaves of a spanning tree of $G$, and let $\sigma(G)$ denote the second smallest vertex degree of $G$ (with $\sigma(G)=0$ when $n\le 1$). We give a complete, unconditional, and fully formalised proof in Lean~4 of \emph{Written on the Wall II} (WOWII) Conjecture~\#190 of the Graffiti.pc database: if $\tfrac{\Ls(G)+1}{2}\le \sigma(G)$, then $G$ is traceable (contains a Hamiltonian path). Equivalently, every connected non-traceable simple graph $G$ on $n>1$ vertices satisfies $\Ls(G)\ge 2\,\sigma(G)$.
+
+This v2 manuscript supersedes the earlier Zenodo v1 preprint (\texttt{doi:10.5281/zenodo.25140112}). First, we explicitly retire the flawed v1 Lemma~\texttt{lem:tough} (which asserted without valid proof that if $G-z$ is non-$1$-tough then $\Ls(G)\ge 2\sigma(G)$) as well as all external \texttt{nauty-geng}, C-filter, and Python floating/rational scripts. Second, the entire theorem is now proved inside a single, self-contained, $0$-\texttt{sorry} Lean~4.32.0-rc1 + Mathlib project spanning $363$ transitive modules ($9{,}011$ \texttt{lake build} jobs), with master theorems \texttt{WOWII190.wowii\_190\_all\_connected} (covering all $n\ge 1$) and \texttt{WOWII190.conjecture190\_uncond} (matching \texttt{formal-conjectures} verbatim), verified by Lean's kernel to depend solely on the standard axioms \texttt{[propext, Classical.choice, Quot.sound]} with zero \texttt{native\_decide} and zero custom axioms.
+\end{abstract}
+
+\medskip
+\noindent\textbf{2020 Mathematics Subject Classification.} 05C45 (Hamiltonian graphs), 05C05 (Trees), 05C69 (Dominating sets), 68V20 (Formalization of mathematics).\\
+\textbf{Keywords.} spanning tree; maximum leaf number; connected domination; traceable; second smallest degree; Hoa's theorem; Lean~4; Graffiti.
+
+\tableofcontents
+
+%=====================================================================
+\section{Introduction and Main Result}\label{sec:intro}
+%=====================================================================
+
+Throughout, all graphs are finite and simple. A \emph{spanning tree} of a connected graph $G$ is a tree subgraph containing all vertices of $G$; a vertex of degree $1$ in a tree is a \emph{leaf}. Write $\Ls(G)$ for the maximum number of leaves over all spanning trees of $G$. For every connected graph $G$ on $n\ge 2$ vertices,
+\begin{equation}\label{eq:lc}
+\Ls(G)=n-\gammac(G),
+\end{equation}
+where $\gammac(G)$ is the \emph{connected domination number} of $G$ (the minimum size of a set $D\subseteq V(G)$ that is both dominating and induces a connected subgraph): the internal vertices of any spanning tree with at least one internal vertex form a connected dominating set, and conversely every connected dominating set extends to a spanning tree whose leaves lie in $V(G)\setminus D$ (formalised as the Universal Absorption Lemma and spanning-tree bridge in \texttt{WOWII190.Defs}).
+
+For $v\in V(G)$, write $d_G(v)$ for its degree, $\delta(G)$ for the minimum degree, and $\sigma(G)$ for the \emph{second smallest} degree of $G$ (i.e., the entry at $0$-based index $1$ of the nondecreasing degree sequence, defaulting to $0$ when $n\le 1$). A graph is \emph{traceable} if it contains a Hamiltonian path, and \emph{Hamiltonian} if it contains a Hamiltonian cycle.
+
+The conjecture we resolve is entry~\#190 of the \emph{Written on the Wall II} (WOWII) collection of the Graffiti.pc program, maintained by Ermelinda DeLaVi\~na~\cite{WOWII,WOWII190}; the formal statement is recorded in the Google DeepMind \texttt{formal-conjectures} repository~\cite{formalconj} as \texttt{WrittenOnTheWallII.GraphConjecture190.conjecture190} and in \texttt{theoremdb.org} as statement P100603~\cite{theoremdb}.
+
+\begin{theorem}[WOWII Conjecture \#190, Lean~4 \texttt{WOWII190.wowii\_190\_all\_connected}]\label{thm:main}
+Let $G$ be a connected finite simple graph. If
+\[
+\frac{\Ls(G)+1}{2}\;\le\;\sigma(G),
+\]
+then $G$ is traceable.
+\end{theorem}
+
+When $n=|V(G)|=1$, the trivial walk \texttt{SimpleGraph.Walk.nil} is Hamiltonian, so $G$ is unconditionally traceable; when $n>1$ (\texttt{[Nontrivial V]}), Theorem~\ref{thm:main} is \texttt{WOWII190.conjecture190\_uncond}, matching the exact type signature of \texttt{GraphConjecture190.conjecture190} in \texttt{formal-conjectures}. Equivalently, by \eqref{eq:lc}, every connected non-traceable simple graph $G$ on $n>1$ vertices satisfies $\Ls(G)\ge 2\,\sigma(G)$, i.e.\ $\gammac(G)\le n-2\sigma(G)$.
+
+\subsection{Proof architecture and retirement of flawed v1 shortcuts}\label{sec:arch}
+
+Fix a connected non-traceable graph $G$ on $n>1$ vertices, put $s:=\sigma(G)$, and assume for contradiction that $\Ls(G)<2s$ (equivalently $\gammac(G)\ge n-2s+1$). Set $\Delta:=n-2s$. By definition of the second smallest degree (\texttt{Defs.branch\_split\_of\_secondSmallestDegree}), either $\delta(G)\ge s$ or there exists a \emph{unique} vertex $z\in V(G)$ with $d_G(z)<s$ while every $v\ne z$ satisfies $d_G(v)\ge s$.
+
+\begin{remark}[Retirement of v1 \texttt{lem:tough} and external finite sweeps]\label{rem:retire}
+In the initial Zenodo v1 preprint (\texttt{doi:10.5281/zenodo.25140112}), Section~2.5 asserted that if $G':=G-z$ failed to be $1$-tough, then a cut $S\subseteq V(G')$ with $c(G'-S)\ge|S|+1$ would automatically force $\Ls(G)\ge 2s$; and Section~5 eliminated $s\in\{3,4,5\}$ via external \texttt{nauty-geng}, C-filter, and Python rational scripts. During formalization we detected that the general non-$1$-tough implication is false as stated (for instance when $S\cup\{z\}$ is disconnected or admits low-degree cut fibers with small spanning-tree leaf count) and we also retired all external C/Python enumeration scripts. In the present v2 proof, \textbf{every} non-$1$-tough configuration across $s=3,4,5,6,7,8,9,10,\ge 11$ is closed rigorously inside Lean~4 by dedicated cut-fiber, join-$K_1$, and $2$-connected/longest-path case analyses, with \textbf{zero} external graph enumeration.
+\end{remark}
+
+The complete proof partitions into four Lean-verified pillars assembled in \texttt{WOWII190.Theorem\_Master}:
+\begin{enumerate}
+\item[\textbf{(S0)}] \emph{Trivial and small $s\le 2$} (\texttt{CaseS2.conjecture190\_of\_s\_le\_two} + $|V|=1$): proved via spanning-tree leaf lower bounds ($\Ls(G)\ge 2$ for $n\ge 2$) and an explicit longest-path / 4-leaf tree argument (Section~\ref{sec:small}).
+\item[\textbf{(A)}] \emph{Case $\delta(G)\ge s$} (\emph{Theorem~A}, all $s\ge 3$): settled unconditionally across $s=3$ (\texttt{TheoremA\_S3}), $s=4$ (\texttt{theoremA\_s4\_uncond}), and $s\ge 5$ (\texttt{TheoremA\_Sge10}, \texttt{TheoremA\_Sge86}, \texttt{Theorem\_S11}, \texttt{Theorem\_Sge12}; Section~\ref{sec:A}).
+\item[\textbf{(B)}] \emph{Case $\delta(G)<s$ and $s\ge 11$} (\emph{Theorem~B}): settled unconditionally up to $+\infty$ by Alon + Duchet--Meyniel, two-/three-tier dead-leaf potentials, and Hoa's theorem on $G'$, star contractions $G_a$, and the join $G\vee K_1$ (\texttt{Theorem\_Sge11}; Section~\ref{sec:B}).
+\item[\textbf{(C)}] \emph{Case $\delta(G)<s$ and $3\le s\le 10$} (\emph{Theorem~C}): settled unconditionally in Lean~4 for each $s\in\{10\}$, $\{5,6,7,8,9\}$, $\{4\}$, and $\{3\}$ across both $1$-tough and non-$1$-tough / non-$2$-connected regimes (\texttt{R39\_S10\_Close}, \texttt{R40\_S7to9\_Close}, \texttt{R40\_S4\_Close}, \texttt{R40\_S3\_CutClose}, \texttt{Theorem\_S3\_N9to13\_TwoConn}, \texttt{R40\_S3\_TwoConn\_11to13}; Section~\ref{sec:C}).
+\end{enumerate}
+
+\subsection{Lean~4 kernel-verification standard}\label{sec:boundary}
+
+Every theorem in the proof hierarchy is formally verified in Lean~4.32.0-rc1 with Mathlib:
+\begin{itemize}
+\item Transitive module closure of \texttt{WOWII190.Theorem\_Master}: \textbf{363 Lean modules} ($347{,}974$ lines total), built cleanly by \texttt{lake build WOWII190.Theorem\_Master} ($9{,}011$ jobs, exit code $0$).
+\item Code-level hygiene across all $363/363$ modules: \textbf{0} occurrences of \texttt{sorry}, \textbf{0} custom \texttt{axiom} declarations, \textbf{0} uses of \texttt{native\_decide}, \texttt{Lean.ofReduceBool}, or \texttt{Lean.trustCompiler}.
+\item Kernel axiom audit (\texttt{\#print axioms}): \texttt{WOWII190.wowii\_190\_all\_connected}, \texttt{WOWII190.conjecture190\_uncond}, and \texttt{WOWII190.conjecture190\_s3\_uncond} depend exclusively on \texttt{[propext, Classical.choice, Quot.sound]}.
+\end{itemize}
+In particular, all external theorems invoked in the proof (including Ore, Jung~\cite{Jung78}, Alon~\cite{Alon90}, Kleitman--West~\cite{KW91}, Griggs--Wu~\cite{GW92}, and Hoa~\cite{Hoa95,Lai13}) are either proved from first principles inside our Lean~4 codebase or formalized with their exact hypotheses checked by Lean's typechecker (and never rely on ``BBV (1989)'').
+
+%=====================================================================
+\section{Preliminaries and Small Second Degree $s\le 2$}\label{sec:prelim}
+%=====================================================================
+
+\subsection{Notation and Exact Formal Definitions}\label{sec:defs}
+
+In \texttt{WOWII190.Defs} (matching \texttt{FormalConjecturesForMathlib} verbatim):
+\begin{itemize}
+\item $\Ls(G):=\sup\{\,|\{v\in V(T): d_T(v)=1\}| : T\text{ spanning tree of }G\,\}\in\mathbb{R}$;
+\item $\mathrm{degreeSequence}(G)$ is the multiset $\{d_G(v):v\in V(G)\}$ sorted in nondecreasing order, and $\sigma(G)=\mathrm{secondSmallestDegree}(G):=\mathrm{getD}\;(\mathrm{degreeSequence}(G))\;1\;0$;
+\item $\mathrm{IsTraceable}(G):\iff \exists a,b\in V(G),\ \exists p:G.\mathrm{Walk}\;a\;b,\ p.\mathrm{IsHamiltonian}$.
+\end{itemize}
+For $v\in V(G)$, $N_G(v)$ is the open neighborhood and $N_G[v]=N_G(v)\cup\{v\}$ the closed neighborhood. A graph $H$ is \emph{$1$-tough} (\texttt{IsOneTough H}) if for every nonempty vertex cut $S\subseteq V(H)$, deleting $S$ produces at most $|S|$ connected components, and \emph{$2$-connected} (\texttt{IsTwoConnected G}) if $n\ge 3$ and $G-v$ is connected for every $v\in V(G)$.
+
+\subsection{Universal Absorption and Small $s\le 2$}\label{sec:small}
+
+The \emph{Universal Absorption Lemma} (\texttt{Defs.ls\_ge\_sub\_card\_of\_cds}) shows that if $D_0\subseteq V(G)$ induces a connected subgraph and dominates all vertices outside a set $R$, then extending $D_0$ greedily along shortest paths adds at most $|R|$ vertices, yielding a connected dominating set of size $\le |D_0|+|R|$ and hence $\Ls(G)\ge n-(|D_0|+|R|)$.
+
+For $s=\sigma(G)\le 2$ (\texttt{CaseS2.conjecture190\_of\_s\_le\_two}):
+\begin{itemize}
+\item If $n=1$, \texttt{SimpleGraph.Walk.nil} witnesses traceability directly (\texttt{wowii\_190\_all\_connected}).
+\item If $n\ge 2$ and $s\le 1$, any spanning tree of a connected graph on $n\ge 2$ vertices has at least $2$ leaves (\texttt{Defs.two\_le\_Ls}), contradicting $\frac{\Ls(G)+1}{2}\le 1$.
+\item If $s=2$, then $\Ls(G)\le 3$ and at most one vertex has degree $\le 1$. Note that the naive assertion ``every connected non-traceable graph has $\delta(G)\ge 2$'' is false: two triangles sharing a cut vertex $v$, with a pendant vertex attached to $v$, form a connected non-traceable graph with $\delta=1$ and $\sigma=2$, for which $\Ls=5$ and hence $\frac{\Ls+1}{2}=3>2=\sigma$. Using $\Ls(G)\le 3$ directly, let $P=v_0v_1\cdots v_k$ be a longest path in a connected non-traceable graph $G$ and $w\notin V(P)$ be adjacent to $v_m$ ($1\le m\le k-1$). Maximality of $P$ forbids $v_0v_k$, forces chords from $v_0$ or $v_k$ whenever $d(v_0)\ge 2$ or $d(v_k)\ge 2$, forbids $wv_2$, and forbids $v_0v_2$ whenever $w$ has a neighbor $v_j$ ($j\ge 3$). Every remaining configuration produces one of two explicit 4-leaf trees $T_1, T_2$ on $V(P)\cup\{w\}$, contradicting $\Ls(G)\le 3$.
+\end{itemize}
+From now on, $n\ge 2$ and $s\ge 3$. Moreover, for $n\le 2s$ (\texttt{isTraceable\_of\_card\_le\_two\_s} in \texttt{OreTraceable.lean}), joining $G$ with a universal vertex $K_1$ yields $H=G\vee K_1$ on $n+1\le 2s+1$ vertices in which every pair of nonadjacent vertices has degree sum $\ge (s+1)+((s-1)+1)$ or violates Ore's condition on $H$, immediately forcing a Hamiltonian cycle in $G\vee K_1$ and hence a Hamiltonian path in $G$.
+
+%=====================================================================
+\section{Theorem A: Minimum Degree Attains the Second Degree}\label{sec:A}
+%=====================================================================
+
+\begin{theorem}[Theorem A]\label{thm:A}
+Let $G$ be a connected graph on $n>1$ vertices with $\delta(G)\ge s:=\sigma(G)\ge 3$ and $\Ls(G)<2s$. Then $G$ is traceable.
+\end{theorem}
+
+The Lean~4 proof splits cleanly by $s$:
+\begin{itemize}
+\item \textbf{$s=3$ (\texttt{TheoremA\_S3.theoremA\_s\_eq\_3}).} For $n\le 11$, Ore/join degree-sum bounds (\texttt{TheoremA\_S34\_Small}) prove traceability directly. For $n\ge 13$ or $n=12$ with $\Delta(G)\ge 4$, the formalized Kleitman--West theorem (\texttt{KleitmanWest3}) yields $\Ls(G)\ge 6$. For $n=12$ and $3$-regular graphs, the $2$-connected case is closed by explicit cycle/path augmentation (\texttt{TheoremA\_S3\_N12\_Part2.cubic12\_two\_conn\_traceable}) and the cut-vertex case by component-leaf counting (\texttt{S3\_CutVertex\_Final.s3\_cut\_vertex\_uncond}).
+\item \textbf{$s=4$ (\texttt{Theorem\_Master.theoremA\_s4\_uncond}).} For $n\le 13$, \texttt{TheoremA\_S34\_Small} yields traceability; for $n\ge 17$, \texttt{TheoremA\_S4\_Ext.theoremA\_s4\_n\_ge\_17} forces $\Ls(G)\ge 8$; and the remaining sizes $n\in\{14,15,16\}$ are closed inside Lean~4 via \texttt{TheoremA\_S4\_Ext} ($n=14$), \texttt{TheoremA\_S4\_N15\_Final} ($n=15$), and \texttt{TheoremA\_S4\_N16\_Final} ($n=16$).
+\item \textbf{$s\ge 5$ (\texttt{TheoremA\_Sge10}, \texttt{TheoremA\_Sge86}, \texttt{Theorem\_S11}, \texttt{Theorem\_Sge12}).} Applying Alon's domination bound~\cite{Alon90} and Duchet--Meyniel ($\gammac\le 3\gamma-2$) together with dead-leaf tree potentials bounds $\Delta=n-2s$ above; on $H=G\vee K_1$ ($m=n+1$), non-traceability makes $H$ $1$-tough and non-Hamiltonian with $\sigma_3(H)\ge 3s+3\ge m$, so Hoa's theorem~\cite{Hoa95,Lai13} produces an independent set $W$ and neighborhood $S_W=N_G(W)$ with $|W|\ge s+7-\Delta$ and $|S_W|=s+a$. An $x_0$-split and $e$-cancellation connected-domination absorption argument proves $\gammac(G)\le \Delta$ for all $s\ge 5$ up to $+\infty$.
+\end{itemize}
+
+%=====================================================================
+\section{Theorem B: Isolated Low Vertex for $s\ge 11$ to $+\infty$}\label{sec:B}
+%=====================================================================
+
+\begin{theorem}[Theorem B, \texttt{Theorem\_Sge11.conjecture190\_s\_ge\_11}]\label{thm:B}
+Let $G$ be a connected graph on $n>1$ vertices with $s:=\sigma(G)\ge 11$ and $\Ls(G)<2s$. Then $G$ is traceable.
+\end{theorem}
+
+By Theorem~A it suffices to consider $\delta(G)<s$: there is a unique vertex $z$ with $d_z:=d_G(z)\le s-1$, and every $v\ne z$ satisfies $d_G(v)\ge s$. Set $G':=G-z$ and $n':=n-1$. In Lean~4 (\texttt{Theorem\_S11} and \texttt{Theorem\_Sge12}), we handle BOTH $1$-tough and non-$1$-tough $G'$ without relying on the flawed v1 \texttt{lem:tough}:
+\begin{enumerate}
+\item Non-$1$-tough cuts of $G'$ are closed via explicit cut-component tree constructions (\texttt{NonOneTough}, \texttt{ToughMaster}), proving $\Ls(G)\ge 2s$ or traceability across all cut sizes $k=|S|$ and component profiles.
+\item Upper bounds on $\Delta=n-2s$ come from formalized Alon + Duchet--Meyniel (\texttt{AlonAndDM}, \texttt{AlonBridge}) and two-/three-tier dead-leaf potentials (\texttt{DeadLeafUnified}, \texttt{DeadLeaf3Tier}, \texttt{DeadLeafPlus2}).
+\item When $G'$ is $1$-tough and non-Hamiltonian, formalized Hoa engines (\texttt{HoaTheorem1}, \texttt{HoaClosure}) apply to one of $G'$ (engine E3), star contraction $G_a=G/az$ (E1A/E1B with the star-uncontraction lemma), or join $G\vee K_1$ (E2), closing every remaining window for $s=11$ and all $s\ge 12$ to $+\infty$.
+\end{enumerate}
+
+%=====================================================================
+\section{Theorem C: Isolated Low Vertex for \texorpdfstring{$3\le s\le 10$}{3 <= s <= 10}}\label{sec:C}
+%=====================================================================
+
+\begin{theorem}[Theorem C]\label{thm:C}
+For every connected graph $G$ on $n>1$ vertices with $\delta(G)<\sigma(G)=s\in\{3,4,5,6,7,8,9,10\}$ and $\Ls(G)<2s$, $G$ is traceable.
+\end{theorem}
+
+Every case with $\delta(G)<s\in\{3,4,5,6,7,8,9,10\}$ is completely formalised and kernel-checked in Lean~4 with zero external search:
+
+\subsection{$s=10$ (\texttt{R39\_S10\_Close.conjecture190\_s10\_uncond})}
+Dead-leaf and Alon/Hoa bounds eliminate all $n\ne 29$ and all non-$1$-tough cuts. For the unique remaining kernel ($n=29$, $d_z\le 9$, $1$-tough $G'$), an 8-vertex trichotomy (\texttt{alpha2\_or\_star\_or\_twoNonEdge\_or\_K35\_of\_eq\_8}) reduces $F=G[N_G(z)]$ to $\alpha(F)\le 2$ (pure $G'$), a star (contraction $G_a$), two non-edges (edge-addition $G+e_1+e_2$), or a spanning $K_{3,5}$ closed by the shared \texttt{JoinK1 G} Hoa absorber (\texttt{delZ\_s10\_k35\_close}).
+
+\subsection{$5\le s\le 9$ (\texttt{R40\_S7to9\_Close.conjecture190\_s5to9\_uncond})}
+The R39/R40 Lean closure handles all $n$ and all $d_z$:
+\begin{itemize}
+\item Non-$1$-tough cuts of $G'$ and small-$n$ Ore/Jung windows are eliminated in \texttt{R39\_S5\_Close}, \texttt{R39\_S6\_Close}, and \texttt{R39\_S7to9\_Close};
+\item Two-tier dead-leaf potentials (\texttt{R40\_S7to9\_DeadLeaf2Tier}) eliminate $s=7,n=22$, $s=8,n\in\{24,25\}$, and $s=9,n=27$;
+\item A unified \texttt{JoinK1}/\texttt{2a} bridge (\texttt{R40\_S7to9\_DeltaS\_Bridge}) closes $s=7,n=21$ ($1$-tough);
+\item Dedicated Lean~4 $1$-tough Hoa/window closures eliminate $s=5, n\in\{16,17\}$ (\texttt{R40\_S5\_OneTough\_16\_17}) and $s=6, n\in\{18,19,20\}$ (\texttt{R40\_S6\_OneTough\_18to20}).
+\end{itemize}
+
+\subsection{$s=4$ (\texttt{R40\_S4\_Close.conjecture190\_s4\_uncond})}
+Outside $11\le n\le 16$, \texttt{Theorem\_S4S5\_Pre.conjecture190\_s4\_of\_le\_10\_or\_ge\_17} closes $n\le 10$ (via Join+$K_1$ / Ore) and $n\ge 17$ (via Karpov/dead-leaf bounds). Inside $11\le n\le 16$, \texttt{R40\_S4\_Close.delZ\_s4\_11to16\_uncond} closes every branch inside Lean~4:
+\begin{itemize}
+\item $n\in\{11,12\}$ and non-$1$-tough $n=13$ via \texttt{R39\_S4\_WindowClose18};
+\item the $6$-cell $k=1$ window \texttt{S4\_E1\_6Cells} via \texttt{R39\_S4\_K1\_NoCN10};
+\item all $n=16$ via \texttt{R40\_S4\_N16\_Uncond};
+\item all $13\le n\le 15$ $1$-tough $G'$ via \texttt{R40\_S4\_OneTough\_13to15};
+\item all $14\le n\le 15$ non-$1$-tough disconnected $S\cup\{z\}$ (\texttt{S4\_Tdisc\_14\_15}) via \texttt{R40\_S4\_Tdisc\_Close}.
+\end{itemize}
+
+\subsection{$s=3$ (\texttt{Theorem\_Master.conjecture190\_s3\_uncond})}
+Here $d_z\in\{1,2\}$ and $\Ls(G)<6$. Every vertex count $n$ is closed inside Lean~4:
+\begin{itemize}
+\item $n\le 6$: \texttt{OreTraceable.isTraceable\_of\_card\_le\_two\_s};
+\item $n\in\{7,8\}$: \texttt{Theorem\_S3\_N7N8} (\texttt{delZ\_s3\_n7\_traceable}, \texttt{delZ\_s3\_n8\_conjecture190});
+\item $n\ge 14$: \texttt{KleitmanWest3.kw3\_ls\_ge\_six\_delZ\_14} forces $\Ls(G)\ge 6$;
+\item $9\le n\le 13$, non-$2$-connected ($\neg\,\mathrm{IsTwoConnected}(G)$): \texttt{R40\_S3\_CutClose.isTraceable\_s3\_9to13\_cut\_uncond} discharges both cut-kernel configurations via \texttt{R40\_S3\_H10Kernel} ($n=10$ cut kernel) and \texttt{R40\_S3\_H11Kernel} ($n=11$ cut kernel);
+\item $9\le n\le 10$, $2$-connected: \texttt{Theorem\_S3\_N9to13\_TwoConn.delZ\_s3\_9\_10\_twoConn} combines longest-cycle $G\vee K_1$ analysis with the miss-$z$ closures \texttt{R40\_S3\_MissZ\_T1\_Close.missZ\_socket\_n9} ($n=9$) and \texttt{R40\_S3\_MissZ\_N10\_Deg3.missZ\_socket\_n10} ($n=10$);
+\item $11\le n\le 13$, $2$-connected: \texttt{R40\_S3\_TwoConn\_11to13.delZ\_s3\_11to13\_twoConn} establishes traceability for $n=13$, $n=12$, and $n=11$ (\texttt{delZ\_s3\_n13\_twoConn}, \texttt{delZ\_s3\_n12\_twoConn}, \texttt{delZ\_s3\_n11\_twoConn}) by longest-cycle / splice / chord-parity case analysis on $G\vee K_1$ and $G$.
+\end{itemize}
+
+This completes Theorem~\ref{thm:C} and hence Theorem~\ref{thm:main}. $\qedsymbol$
+
+%=====================================================================
+\section{Formal Verification and Reproducibility}\label{sec:cert}
+%=====================================================================
+
+Table~\ref{tab:master} summarizes the master Lean~4 entry points verified on Lean~4.32.0-rc1 + Mathlib. The full $363$-module transitive closure of \texttt{WOWII190.Theorem\_Master} is checked end-to-end by \texttt{verify\_wowii190\_uncond.py}, which confirms $363/363$ SHA-256 parity, zero \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}, \texttt{lake build WOWII190.Theorem\_Master} ($9{,}011$ jobs), and clean \texttt{\#print axioms} output \texttt{[propext, Classical.choice, Quot.sound]}.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+Theorem / Module & Scope covered & Axioms \\
+\midrule
+\texttt{Theorem\_Master.wowii\_190\_all\_connected} & All connected finite simple graphs ($n\ge 1$, all $s$) & standard \\
+\texttt{Theorem\_Master.conjecture190\_uncond} & All nontrivial connected graphs ($n\ge 2$, all $s$) & standard \\
+\texttt{CaseS2.conjecture190\_of\_s\_le\_two} & $s\le 2$, all $n\ge 2$ & standard \\
+\texttt{Theorem\_Master.conjecture190\_s3\_uncond} & $s=3$, all $n\ge 2$ (cut + $2$-connected) & standard \\
+\texttt{Theorem\_Master.conjecture190\_s4\_uncond} & $s=4$, all $n\ge 2$ & standard \\
+\texttt{Theorem\_Master.conjecture190\_sge5\_uncond} & All $s\ge 5$ to $+\infty$ & standard \\
+\texttt{R40\_S3\_TwoConn\_11to13.delZ\_s3\_11to13\_twoConn} & $s=3$, $\delta<3$, $11\le n\le 13$, $2$-connected & standard \\
+\bottomrule
+\end{tabular}
+\caption{Master Lean~4 deliverables; ``standard'' denotes \texttt{[propext, Classical.choice, Quot.sound]} with zero \texttt{sorry} and zero \texttt{native\_decide}.}
+\label{tab:master}
+\end{table}
+
+%=====================================================================
+\begin{thebibliography}{99}
+
+\bibitem{WOWII}
+E.~DeLaVi\~na, \emph{Written on the Wall II} (Graffiti.pc conjecture collection),
+\url{https://www.uhd.edu/academics/sciences/mathematics-statistics/wowii/index.html}.
+
+\bibitem{WOWII190}
+E.~DeLaVi\~na, WOWII Conjecture \#190,
+\url{http://cms.dt.uh.edu/faculty/delavinae/research/wowII/all.html\#conj190}.
+
+\bibitem{formalconj}
+Google DeepMind, \emph{formal-conjectures} repository,
+\url{https://github.com/google-deepmind/formal-conjectures}.
+
+\bibitem{theoremdb}
+TheoremDB, statement P100603, \url{https://theoremdb.org/statements/P100603/}.
+
+\bibitem{Jung78}
+H.~A.~Jung, \emph{On maximal circuits in finite graphs}, Ann.\ Discrete Math.\ \textbf{3} (1978), 129--144.
+
+\bibitem{Alon90}
+N.~Alon, \emph{Transversal numbers of uniform hypergraphs}, Graphs Combin.\ \textbf{6} (1990), 1--4.
+
+\bibitem{KW91}
+D.~J.~Kleitman and D.~B.~West, \emph{Spanning trees with many leaves}, SIAM J.\ Discrete Math.\ \textbf{4} (1991), 99--106.
+
+\bibitem{GW92}
+J.~R.~Griggs and M.~Wu, \emph{Spanning trees in graphs of minimum degree $4$ or $5$}, Discrete Math.\ \textbf{104} (1992), 167--183.
+
+\bibitem{Hoa95}
+V.~{\DJ}.~H\`oa, \emph{Tough graphs and Hamiltonian paths} (Theorem~1), 1995.
+
+\bibitem{Lai13}
+L.~T.~Lai, \emph{A note on the circumference of 1-tough graphs}, arXiv:1309.5379 (2013).
+
+\bibitem{BK11}
+A.~V.~Bankevich and D.~V.~Karpov, \emph{Bounds of the number of leaves of spanning trees}, J.\ Math.\ Sci.\ (2011) (Theorem~1).
+
+\bibitem{Karpov12}
+D.~V.~Karpov, \emph{Spanning trees with many leaves}, arXiv:1202.3082v1 (2012).
+
+\end{thebibliography}
+
+\end{document}

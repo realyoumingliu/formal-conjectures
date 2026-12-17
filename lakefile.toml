@@ -1,0 +1,14 @@
+name = "wowii190"
+version = "0.1.0"
+defaultTargets = ["WOWII190"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+
+[[lean_lib]]
+name = "WOWII190"
